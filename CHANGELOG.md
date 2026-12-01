@@ -1,13 +1,8 @@
-<<<<<<< HEAD
-=======
 # librdkafka v2.x.x (Unreleased)
 
 ## Fixes
 
 ### General fixes
-
-* Fix the bundled zlib being built without optimisation, which slowed down
-  gzip compression in self-contained builds. Happening since 1.4.0 (#5673).
 
 * Issues: #5665.
   While no broker could be reached, the client could reconnect at a flat rate
@@ -17,56 +12,7 @@
   for the same endpoint, and a needed connection no longer skips it.
   Happening since 1.5.0, more often since 2.16.0 (#5695).
 
-### Admin fixes
 
-* Fix a crash in `ListConsumerGroupOffsets` when a coordinator error is returned
-  to a client without a configured consumer group (@dprotaso, #5611).
-
-* Remove the ignored top-level `const` qualifier from the return type of
-  `rd_kafka_TopicPartitionInfo_partition()`. It made `rdkafka.h` trigger
-  `-Wignored-qualifiers` (enabled by `-Wextra`), so applications building with
-  `-Wextra -Werror` failed to compile just by including the header
-  (#5661).
-
-### General fixes
-
-* Issues: #5630.
-  The `librdkafka.redist` NuGet package shipped the GSSAPI build for
-  linux-arm64 Alpine (`alpine-librdkafka.so`), which links `libsasl2`
-  dynamically and fails to load on Alpine images without it. The Alpine
-  mappings now exclude the GSSAPI builds, so the package again contains the
-  build without external dependencies.
-  Happening since 2.16.0 (#5631, @GBNikola).
-
-### Producer fixes
-
-* Reject malformed Produce response record-error counts before allocating
-  memory (#5580, @shoemoney).
-
-* Guard the Produce response `record_errors` allocation and the
-  GetTelemetrySubscriptions `requested_metrics` and
-  `accepted_compression_types` allocations against allocation failure,
-  and only assign each count once its allocation has succeeded, so a
-  failed allocation can never leave a non-zero count beside a `NULL`
-  pointer (#5580, @shoemoney).
-
-* Fix an integer overflow in the exponential backoff between retries of a
-  produced message: from its 26th retry (with the default
-  `retry.backoff.ms`) the backoff could become negative or too short, so the
-  message was retried immediately instead of after `retry.backoff.max.ms`
-  (#5646).
-
-### Consumer fixes
-
-* Fix an integer overflow in the exponential backoff between heartbeat
-  retries of the KIP-848 `consumer` group protocol and of share consumers:
-  from the 32nd consecutive heartbeat without a successful response the
-  backoff could become negative or restart from 1ms, so heartbeats were sent
-  immediately or in quick bursts instead of after `retry.backoff.max.ms`.
-  Happening since 2.4.0, and since 2.15.0 for share consumers (#5656).
-
-
->>>>>>> 40b8217c (Keep the reconnect backoff when brokers are re-created and when a connection is needed (#5695))
 # librdkafka v2.16.0
 
 librdkafka v2.16.0 is a feature release:
