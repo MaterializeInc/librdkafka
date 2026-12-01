@@ -1127,6 +1127,8 @@ void rd_kafka_destroy_final(rd_kafka_t *rk) {
         mtx_destroy(&rk->rk_broker_state_change_lock);
 
         mtx_destroy(&rk->rk_suppress.sparse_connect_lock);
+        RD_MAP_DESTROY(&rk->rk_reconnect_states.map);
+        mtx_destroy(&rk->rk_reconnect_states.lock);
 
         cnd_destroy(&rk->rk_init_cnd);
         mtx_destroy(&rk->rk_init_lock);
@@ -2262,12 +2264,10 @@ static void rd_kafka_rebootstrap_tmr_cb(rd_kafka_timers_t *rkts, void *arg) {
         rd_atomic32_set(&rk->rk_rebootstrap_in_progress, 1);
         rd_kafka_reset_any_broker_down_reported(rk);
 
-        /* Decommission the learned brokers and the configured (bootstrap)
-         * brokers that are usable (UP or REAUTH), keeping the bootstrap
-         * brokers that are down or still connecting with their reconnect
-         * backoff, see rd_kafka_brokers_decommission_non_logical(): from
-         * now on, until a successful Metadata response rebuilds the broker
-         * list, only the bootstrap brokers may be used.
+        /* Decommission the learned and the configured (bootstrap) brokers:
+         * from now on, until a successful Metadata response rebuilds the
+         * broker list, only the bootstrap brokers re-added below may be
+         * used.
          *
          * Re-adding the bootstrap brokers isn't enough on its own:
          *
@@ -2288,16 +2288,12 @@ static void rd_kafka_rebootstrap_tmr_cb(rd_kafka_timers_t *rkts, void *arg) {
          *
          * Decommissioning them takes `rk_broker_up_cnt` to zero and takes
          * them out of every broker lookup (`rd_kafka_broker_find()` and
-         * `rd_kafka_broker_random0()` skip terminating brokers). The
-         * decommissioned bootstrap brokers are re-added as new, never
-         * connected, broker objects; the kept ones are found again by
-         * `rd_kafka_find_or_add_broker()`. The usual "no usable brokers"
-         * path then connects a broker in INIT, a new object or a kept one
-         * without connection demand, resolving its address anew, while a
-         * kept broker in TRY_CONNECT reconnects on its own backoff. The
-         * periodic topic scan keeps refreshing metadata from whichever
-         * comes up, as the partitions are now delegated to the internal
-         * broker.
+         * `rd_kafka_broker_random0()` skip terminating brokers): the
+         * bootstrap brokers are re-added as new, never connected, broker
+         * objects and the usual "no usable brokers" path connects one of
+         * them, resolving its address anew, while the periodic topic scan
+         * keeps refreshing metadata from it, as the partitions are now
+         * delegated to the internal broker.
          *
          * Nothing queued on them is lost: the broker termination path
          * hands its partitions back (`PARTITION_LEAVE`, moving the
@@ -2666,6 +2662,9 @@ rd_kafka_t *rd_kafka_new(rd_kafka_type_t type,
         rd_atomic32_init(&rk->rk_broker_down_cnt, 0);
         rd_atomic32_init(&rk->rk_rebootstrap_in_progress, 0);
         rd_atomic64_init(&rk->rk_last_all_brokers_down_reported_ts, 0);
+        mtx_init(&rk->rk_reconnect_states.lock, mtx_plain);
+        RD_MAP_INIT(&rk->rk_reconnect_states.map, 8, rd_map_str_cmp,
+                    rd_map_str_hash, rd_free, rd_free);
 
         rk->rk_rep             = rd_kafka_q_new(rk);
         rk->rk_ops             = rd_kafka_q_new(rk);

@@ -1,3 +1,18 @@
+# librdkafka v2.x.x (Unreleased)
+
+## Fixes
+
+### General fixes
+
+* Issues: #5665.
+  While no broker could be reached, the client could reconnect at a flat rate
+  instead of backing off up to `reconnect.backoff.max.ms`: a needed connection
+  skipped the backoff and, since 2.16.0, each re-bootstrap sequence re-created
+  the brokers without it. The backoff is now kept when a broker is re-created
+  for the same endpoint, and a needed connection no longer skips it.
+  Happening since 1.5.0, more often since 2.16.0 (#5695).
+
+
 # librdkafka v2.16.0
 
 librdkafka v2.16.0 is a feature release:
