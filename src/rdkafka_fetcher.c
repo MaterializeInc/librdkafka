@@ -547,8 +547,8 @@ static rd_kafka_resp_err_t rd_kafka_fetch_reply_handle_partition(
                 if (rd_kafka_buf_ApiVersion(request) >= 5)
                         rd_kafka_buf_read_i64(rkbuf, &hdr.LogStartOffset);
 
-                rd_kafka_buf_read_arraycnt(rkbuf, &AbortedTxnCnt,
-                                           RD_KAFKAP_ABORTED_TRANSACTIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(
+                    rkbuf, &AbortedTxnCnt, RD_KAFKAP_ABORTED_TRANSACTIONS_MAX);
 
                 if (rkb->rkb_rk->rk_conf.isolation_level ==
                     RD_KAFKA_READ_UNCOMMITTED) {
@@ -599,7 +599,7 @@ static rd_kafka_resp_err_t rd_kafka_fetch_reply_handle_partition(
         else
                 hdr.PreferredReadReplica = -1;
         /* Compact Records Array */
-        rd_kafka_buf_read_arraycnt(rkbuf, &hdr.MessageSetSize, -1);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &hdr.MessageSetSize, -1);
 
         if (unlikely(hdr.MessageSetSize < 0))
                 rd_kafka_buf_parse_fail(
@@ -1355,7 +1355,7 @@ static rd_kafka_resp_err_t rd_kafka_share_fetch_reply_handle_partition(
                                         &CurrentLeader);  // CurrentLeader
 
         /* Compact Records Array */
-        rd_kafka_buf_read_arraycnt(rkbuf, &MessageSetSize, -1);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &MessageSetSize, -1);
 
         if (unlikely(MessageSetSize < 0))
                 rd_kafka_buf_parse_fail(

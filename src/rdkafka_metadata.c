@@ -463,6 +463,13 @@ rd_kafka_populate_metadata_topic_racks(rd_tmpabuf_t *tbuf,
                 mdpi->racks_cnt = rd_list_cnt(curr_list);
                 mdpi->racks =
                     rd_tmpabuf_alloc(tbuf, sizeof(char *) * mdpi->racks_cnt);
+                if (unlikely(!mdpi->racks)) {
+                        /* Out of tmpabuf space: the caller fails the
+                         * parse on rd_tmpabuf_failed(). */
+                        mdpi->racks_cnt = 0;
+                        rd_list_destroy(curr_list);
+                        return;
+                }
                 RD_LIST_FOREACH(rack, curr_list, j) {
                         mdpi->racks[j] = rack; /* Don't copy, rack points inside
                                                   tbuf already*/
@@ -939,8 +946,14 @@ rd_kafka_parse_Metadata0(rd_kafka_broker_t *rkb,
                       sizeof(*mdi->topics[i].partitions),
                       rd_kafka_metadata_partition_internal_cmp);
 
-                if (compute_racks)
+                if (compute_racks) {
                         rd_kafka_populate_metadata_topic_racks(&tbuf, i, mdi);
+                        if (unlikely(rd_tmpabuf_failed(&tbuf)))
+                                rd_kafka_buf_parse_fail(
+                                    rkbuf, "%d: not enough room in tmpabuf "
+                                           "for partition racks",
+                                    i);
+                }
 
                 /* Update topic state based on the topic metadata */
                 rd_kafka_parse_Metadata_update_topic(rkb, &md->topics[i],

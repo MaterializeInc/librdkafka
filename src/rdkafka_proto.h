@@ -279,10 +279,12 @@ typedef struct rd_kafkap_str_s {
 
 /* strndupa() a Kafka string */
 #define RD_KAFKAP_STR_DUPA(destptr, kstr)                                      \
-        rd_strndupa((destptr), (kstr)->str, RD_KAFKAP_STR_LEN(kstr))
+        rd_strndupa((destptr), (kstr)->str ? (kstr)->str : "",                 \
+                    RD_KAFKAP_STR_LEN(kstr))
 
 /* strndup() a Kafka string */
-#define RD_KAFKAP_STR_DUP(kstr) rd_strndup((kstr)->str, RD_KAFKAP_STR_LEN(kstr))
+#define RD_KAFKAP_STR_DUP(kstr)                                                \
+        rd_strndup((kstr)->str ? (kstr)->str : "", RD_KAFKAP_STR_LEN(kstr))
 
 #define RD_KAFKAP_STR_INITIALIZER                                              \
         { .len = RD_KAFKAP_STR_LEN_NULL, .str = NULL }
@@ -348,7 +350,8 @@ rd_kafkap_str_copy(const rd_kafkap_str_t *src) {
 static RD_INLINE RD_UNUSED int rd_kafkap_str_cmp(const rd_kafkap_str_t *a,
                                                  const rd_kafkap_str_t *b) {
         int minlen = RD_MIN(a->len, b->len);
-        int r      = memcmp(a->str, b->str, minlen);
+        /* A null string has no bytes to compare (and a NULL pointer). */
+        int r = minlen > 0 ? memcmp(a->str, b->str, minlen) : 0;
         if (r)
                 return r;
         else
@@ -359,7 +362,7 @@ static RD_INLINE RD_UNUSED int rd_kafkap_str_cmp_str(const rd_kafkap_str_t *a,
                                                      const char *str) {
         int len    = (int)strlen(str);
         int minlen = RD_MIN(a->len, len);
-        int r      = memcmp(a->str, str, minlen);
+        int r      = minlen > 0 ? memcmp(a->str, str, minlen) : 0;
         if (r)
                 return r;
         else
@@ -370,7 +373,7 @@ static RD_INLINE RD_UNUSED int
 rd_kafkap_str_cmp_str2(const char *str, const rd_kafkap_str_t *b) {
         int len    = (int)strlen(str);
         int minlen = RD_MIN(b->len, len);
-        int r      = memcmp(str, b->str, minlen);
+        int r      = minlen > 0 ? memcmp(str, b->str, minlen) : 0;
         if (r)
                 return r;
         else

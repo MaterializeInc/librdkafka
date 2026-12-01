@@ -121,7 +121,8 @@ static int rd_kafka_mock_handle_Produce(rd_kafka_mock_connection_t *mconn,
         rd_kafka_buf_read_i16(rkbuf, &Acks);
         rd_kafka_buf_read_i32(rkbuf, &TimeoutMs);
         /* #Topics */
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -135,8 +136,8 @@ static int rd_kafka_mock_handle_Produce(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_mock_topic_t *mtopic;
 
                 rd_kafka_buf_read_str(rkbuf, &Topic);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
                 mtopic = rd_kafka_mock_topic_find_by_kstr(mcluster, &Topic);
 
                 /* Response: Topic */
@@ -406,7 +407,8 @@ static int rd_kafka_mock_handle_Fetch(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_buf_write_i32(resp, SessionId);
         }
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -427,8 +429,8 @@ static int rd_kafka_mock_handle_Fetch(rd_kafka_mock_connection_t *mconn,
                         rd_kafka_buf_read_uuid(rkbuf, &TopicId);
                 }
 
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 if (find_topic_by_id) {
                         mtopic =
@@ -637,8 +639,8 @@ static int rd_kafka_mock_handle_Fetch(rd_kafka_mock_connection_t *mconn,
 
         if (rkbuf->rkbuf_reqhdr.ApiVersion >= 7) {
                 int32_t ForgottenTopicCnt;
-                rd_kafka_buf_read_arraycnt(rkbuf, &ForgottenTopicCnt,
-                                           RD_KAFKAP_TOPICS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &ForgottenTopicCnt,
+                                                    RD_KAFKAP_TOPICS_MAX);
                 while (ForgottenTopicCnt-- > 0) {
                         rd_kafkap_str_t Topic   = RD_KAFKAP_STR_INITIALIZER;
                         rd_kafka_Uuid_t TopicId = RD_KAFKA_UUID_ZERO;
@@ -649,8 +651,8 @@ static int rd_kafka_mock_handle_Fetch(rd_kafka_mock_connection_t *mconn,
                         if (rkbuf->rkbuf_reqhdr.ApiVersion >= 13) {
                                 rd_kafka_buf_read_uuid(rkbuf, &TopicId);
                         }
-                        rd_kafka_buf_read_arraycnt(rkbuf, &ForgPartCnt,
-                                                   RD_KAFKAP_PARTITIONS_MAX);
+                        rd_kafka_buf_read_arraycnt_nullable(
+                            rkbuf, &ForgPartCnt, RD_KAFKAP_PARTITIONS_MAX);
                         while (ForgPartCnt-- > 0) {
                                 int32_t Partition;
                                 rd_kafka_buf_read_i32(rkbuf, &Partition);
@@ -724,7 +726,8 @@ static int rd_kafka_mock_handle_ListOffsets(rd_kafka_mock_connection_t *mconn,
         /* Inject error, if any */
         all_err = rd_kafka_mock_next_request_error(mconn, resp);
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -735,8 +738,8 @@ static int rd_kafka_mock_handle_ListOffsets(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_mock_topic_t *mtopic;
 
                 rd_kafka_buf_read_str(rkbuf, &Topic);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 mtopic = rd_kafka_mock_topic_find_by_kstr(mcluster, &Topic);
 
@@ -896,7 +899,7 @@ static int rd_kafka_mock_handle_OffsetFetch(rd_kafka_mock_connection_t *mconn,
                                                               // its this mrkb?
 
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, 100000);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt, 100000);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -907,7 +910,8 @@ static int rd_kafka_mock_handle_OffsetFetch(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_mock_topic_t *mtopic;
 
                 rd_kafka_buf_read_str(rkbuf, &Topic);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt, 100000);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    100000);
 
                 mtopic = rd_kafka_mock_topic_find_by_kstr(mcluster, &Topic);
 
@@ -1092,7 +1096,8 @@ static int rd_kafka_mock_handle_OffsetCommit(rd_kafka_mock_connection_t *mconn,
                  * are assigned to the member, but only the GenerationId. */
         }
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -1103,8 +1108,8 @@ static int rd_kafka_mock_handle_OffsetCommit(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_mock_topic_t *mtopic;
 
                 rd_kafka_buf_read_str(rkbuf, &Topic);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 mtopic = rd_kafka_mock_topic_find_by_kstr(mcluster, &Topic);
 
@@ -1380,7 +1385,8 @@ static int rd_kafka_mock_handle_Metadata(rd_kafka_mock_connection_t *mconn,
         }
 
         /* #Topics */
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         if (TopicsCnt > 0)
                 requested_topics = rd_kafka_topic_partition_list_new(TopicsCnt);
@@ -2375,7 +2381,7 @@ rd_kafka_mock_handle_TxnOffsetCommit(rd_kafka_mock_connection_t *mconn,
         }
 
         /* #Topics */
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, 100000);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt, 100000);
 
         /* Response: #Results */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -2404,7 +2410,7 @@ rd_kafka_mock_handle_TxnOffsetCommit(rd_kafka_mock_connection_t *mconn,
                 mtopic = rd_kafka_mock_topic_find_by_kstr(mcluster, &Topic);
 
                 /* #Partitions */
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartsCnt, 100000);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartsCnt, 100000);
 
                 /* Response: #Partitions */
                 rd_kafka_buf_write_arraycnt(resp, PartsCnt);
@@ -2613,7 +2619,8 @@ rd_kafka_mock_handle_OffsetForLeaderEpoch(rd_kafka_mock_connection_t *mconn,
         rd_kafka_buf_write_i32(resp, 0);
 
         /* #Topics */
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
 
         /* Response: #Topics */
         rd_kafka_buf_write_arraycnt(resp, TopicsCnt);
@@ -2635,8 +2642,8 @@ rd_kafka_mock_handle_OffsetForLeaderEpoch(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_buf_write_kstr(resp, &Topic);
 
                 /* #Partitions */
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionsCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionsCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 /* Response: #Partitions */
                 rd_kafka_buf_write_arraycnt(resp, PartitionsCnt);
@@ -2958,8 +2965,8 @@ rd_kafka_mock_handle_ConsumerGroupHeartbeat(rd_kafka_mock_connection_t *mconn,
         rd_assert(RebalanceTimeoutMs >= -1);
 
         /* #SubscribedTopicNames */
-        rd_kafka_buf_read_arraycnt(rkbuf, &SubscribedTopicNamesCnt,
-                                   RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &SubscribedTopicNamesCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         if (SubscribedTopicNamesCnt >= 0) {
                 SubscribedTopicNames = rd_calloc(
                     SubscribedTopicNamesCnt > 0 ? SubscribedTopicNamesCnt : 1,
@@ -3223,8 +3230,8 @@ rd_kafka_mock_handle_ShareGroupHeartbeat(rd_kafka_mock_connection_t *mconn,
         rd_kafka_buf_read_str(rkbuf, &RackId);
 
         /* SubscribedTopicNames array (nullable) */
-        rd_kafka_buf_read_arraycnt(rkbuf, &SubscribedTopicNamesCnt,
-                                   RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &SubscribedTopicNamesCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         if (SubscribedTopicNamesCnt >= 0) {
                 SubscribedTopicNames = rd_calloc(
                     SubscribedTopicNamesCnt > 0 ? SubscribedTopicNamesCnt : 1,
@@ -3717,7 +3724,7 @@ static size_t rd_kafka_mock_sgrp_write_acquired_records(
                 /* No acquired records: write empty compact bytes
                  * (uvarint(1) = 0 data bytes).  Do NOT write NULL
                  * (uvarint(0)) because the client reads this field
-                 * with rd_kafka_buf_read_arraycnt() which decodes
+                 * with rd_kafka_buf_read_arraycnt_nullable() which decodes
                  * NULL as -1 and triggers a parse failure. */
                 rd_list_destroy(&msgsets);
                 rd_kafka_buf_write_uvarint(resp, 1);
@@ -4014,14 +4021,15 @@ static int rd_kafka_mock_handle_ShareFetch(rd_kafka_mock_connection_t *mconn,
 
         requested_partitions = rd_kafka_topic_partition_list_new(0);
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         while (TopicsCnt-- > 0) {
                 rd_kafka_Uuid_t TopicId = RD_KAFKA_UUID_ZERO;
                 int32_t PartitionCnt;
 
                 rd_kafka_buf_read_uuid(rkbuf, &TopicId);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 while (PartitionCnt-- > 0) {
                         int32_t Partition;
@@ -4030,7 +4038,8 @@ static int rd_kafka_mock_handle_ShareFetch(rd_kafka_mock_connection_t *mconn,
                         rd_kafka_topic_partition_t *rktpar;
 
                         rd_kafka_buf_read_i32(rkbuf, &Partition);
-                        rd_kafka_buf_read_arraycnt(rkbuf, &AckBatchCnt, -1);
+                        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &AckBatchCnt,
+                                                            -1);
                         while (AckBatchCnt-- > 0) {
                                 int32_t AckTypeCnt;
                                 int64_t AckFirstOffset, AckLastOffset;
@@ -4050,8 +4059,9 @@ static int rd_kafka_mock_handle_ShareFetch(rd_kafka_mock_connection_t *mconn,
 
                                 range_len = AckLastOffset - AckFirstOffset + 1;
 
-                                rd_kafka_buf_read_arraycnt(rkbuf, &AckTypeCnt,
-                                                           -1);
+                                rd_kafka_buf_read_arraycnt_nullable(rkbuf,
+                                                                    &AckTypeCnt,
+                                                                    -1);
 
                                 if (AckTypeCnt == 1) {
                                         /* Single type for entire range */
@@ -4101,8 +4111,8 @@ static int rd_kafka_mock_handle_ShareFetch(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_buf_skip_tags(rkbuf);
         }
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &ForgottenTopicsCnt,
-                                   RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &ForgottenTopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         if (ForgottenTopicsCnt > 0)
                 forgotten_partitions =
                     rd_kafka_topic_partition_list_new(ForgottenTopicsCnt);
@@ -4110,8 +4120,8 @@ static int rd_kafka_mock_handle_ShareFetch(rd_kafka_mock_connection_t *mconn,
                 rd_kafka_Uuid_t ForgTopicId = RD_KAFKA_UUID_ZERO;
                 int32_t ForgPartCnt;
                 rd_kafka_buf_read_uuid(rkbuf, &ForgTopicId);
-                rd_kafka_buf_read_arraycnt(rkbuf, &ForgPartCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &ForgPartCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
                 while (ForgPartCnt-- > 0) {
                         int32_t ForgPartition;
                         rd_kafka_topic_partition_t *ftp;
@@ -4768,14 +4778,15 @@ rd_kafka_mock_handle_ShareAcknowledge(rd_kafka_mock_connection_t *mconn,
 
         ack_partitions = rd_kafka_topic_partition_list_new(0);
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicsCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicsCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         while (TopicsCnt-- > 0) {
                 rd_kafka_Uuid_t TopicId = RD_KAFKA_UUID_ZERO;
                 int32_t PartitionCnt;
 
                 rd_kafka_buf_read_uuid(rkbuf, &TopicId);
-                rd_kafka_buf_read_arraycnt(rkbuf, &PartitionCnt,
-                                           RD_KAFKAP_PARTITIONS_MAX);
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, &PartitionCnt,
+                                                    RD_KAFKAP_PARTITIONS_MAX);
 
                 while (PartitionCnt-- > 0) {
                         int32_t Partition;
@@ -4784,7 +4795,8 @@ rd_kafka_mock_handle_ShareAcknowledge(rd_kafka_mock_connection_t *mconn,
                         rd_kafka_topic_partition_t *rktpar;
 
                         rd_kafka_buf_read_i32(rkbuf, &Partition);
-                        rd_kafka_buf_read_arraycnt(rkbuf, &AckBatchCnt, -1);
+                        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &AckBatchCnt,
+                                                            -1);
                         while (AckBatchCnt-- > 0) {
                                 int32_t AckTypeCnt;
                                 int64_t AckFirstOffset, AckLastOffset;
@@ -4804,8 +4816,9 @@ rd_kafka_mock_handle_ShareAcknowledge(rd_kafka_mock_connection_t *mconn,
 
                                 range_len = AckLastOffset - AckFirstOffset + 1;
 
-                                rd_kafka_buf_read_arraycnt(rkbuf, &AckTypeCnt,
-                                                           -1);
+                                rd_kafka_buf_read_arraycnt_nullable(rkbuf,
+                                                                    &AckTypeCnt,
+                                                                    -1);
 
                                 if (AckTypeCnt == 1) {
                                         /* Single type for entire range */

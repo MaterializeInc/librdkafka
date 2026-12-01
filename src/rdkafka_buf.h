@@ -107,7 +107,9 @@ rd_tmpabuf_alloc0(const char *func, int line, rd_tmpabuf_t *tab, size_t size) {
         if (unlikely(tab->failed))
                 return NULL;
 
-        if (unlikely(tab->of + size > tab->size)) {
+        /* Avoid overflow in the size check.
+         * tab->of <= tab->size always holds: both are multiples of 8. */
+        if (unlikely(size > tab->size - tab->of)) {
                 if (tab->assert_on_fail) {
                         fprintf(stderr,
                                 "%s: %s:%d: requested size %" PRIusz
@@ -116,6 +118,8 @@ rd_tmpabuf_alloc0(const char *func, int line, rd_tmpabuf_t *tab, size_t size) {
                                 tab->size);
                         assert(!*"rd_tmpabuf_alloc: not enough size in buffer");
                 }
+                /* Callers that don't check each allocation rely on this. */
+                tab->failed = 1;
                 return NULL;
         }
 
@@ -669,6 +673,21 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
                 *_vp = _v;                                                     \
         } while (0)
 
+/**
+ * @brief Read a compact length or count (uvarint N+1, 0 = null) into the
+ *        int32_t \p dstptr, failing the parse if it doesn't fit.
+ */
+#define rd_kafka_buf_read_compact_len(rkbuf, dstptr)                           \
+        do {                                                                   \
+                uint64_t _cuva;                                                \
+                rd_kafka_buf_read_uvarint(rkbuf, &_cuva);                      \
+                if (unlikely(_cuva > (uint64_t)INT32_MAX + 1))                 \
+                        rd_kafka_buf_parse_fail(                               \
+                            rkbuf, "Compact length %" PRIu64 " out of range",  \
+                            _cuva);                                            \
+                *(dstptr) = (int32_t)((int64_t)_cuva - 1);                     \
+        } while (0)
+
 
 /**
  * @brief Read Kafka COMPACT_STRING (VARINT+N) or
@@ -679,14 +698,20 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
         do {                                                                   \
                 int _klen;                                                     \
                 if ((rkbuf)->rkbuf_flags & RD_KAFKA_OP_F_FLEXVER) {            \
-                        uint64_t _uva;                                         \
-                        rd_kafka_buf_read_uvarint(rkbuf, &_uva);               \
-                        (kstr)->len = ((int32_t)_uva) - 1;                     \
-                        _klen       = (kstr)->len;                             \
+                        int32_t _clen;                                         \
+                        rd_kafka_buf_read_compact_len(rkbuf, &_clen);          \
+                        (kstr)->len = _clen;                                   \
+                        _klen       = _clen;                                   \
                 } else {                                                       \
                         rd_kafka_buf_read_i16a(rkbuf, (kstr)->len);            \
                         _klen = RD_KAFKAP_STR_LEN(kstr);                       \
                 }                                                              \
+                /* The protocol guide caps only STRING at INT16; the Java      \
+                 * client applies the same limit to COMPACT_STRING. */         \
+                if (unlikely((kstr)->len < -1 || (kstr)->len > INT16_MAX))     \
+                        rd_kafka_buf_parse_fail(                               \
+                            rkbuf, "String length %d out of range",            \
+                            (kstr)->len);                                      \
                 if (RD_KAFKAP_STR_IS_NULL(kstr))                               \
                         (kstr)->str = NULL;                                    \
                 else if (RD_KAFKAP_STR_LEN(kstr) == 0)                         \
@@ -709,12 +734,14 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
                         break;                                                 \
                 }                                                              \
                 _slen = RD_KAFKAP_STR_LEN(&_kstr);                             \
-                if (!(_dst = rd_tmpabuf_write(tmpabuf, _kstr.str, _slen + 1))) \
+                if (!(_dst = rd_tmpabuf_alloc(tmpabuf, _slen + 1)))            \
                         rd_kafka_buf_parse_fail(                               \
                             rkbuf,                                             \
                             "Not enough room in tmpabuf: "                     \
                             "%" PRIusz "+%" PRIusz " > %" PRIusz,              \
                             (tmpabuf)->of, _slen + 1, (tmpabuf)->size);        \
+                if (_slen)                                                     \
+                        memcpy(_dst, _kstr.str, _slen);                        \
                 _dst[_slen] = '\0';                                            \
                 dst         = (void *)_dst;                                    \
         } while (0)
@@ -735,10 +762,9 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
 #define rd_kafka_buf_skip_str(rkbuf)                                           \
         do {                                                                   \
                 if ((rkbuf)->rkbuf_flags & RD_KAFKA_OP_F_FLEXVER) {            \
-                        uint64_t _uva;                                         \
-                        rd_kafka_buf_read_uvarint(rkbuf, &_uva);               \
-                        rd_kafka_buf_skip(                                     \
-                            rkbuf, RD_KAFKAP_STR_LEN0(((int64_t)_uva) - 1));   \
+                        int32_t _clen;                                         \
+                        rd_kafka_buf_read_compact_len(rkbuf, &_clen);          \
+                        rd_kafka_buf_skip(rkbuf, RD_KAFKAP_STR_LEN0(_clen));   \
                 } else {                                                       \
                         rd_kafka_buf_skip_str_no_flexver(rkbuf);               \
                 }                                                              \
@@ -754,10 +780,12 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
                 if (!(rkbuf->rkbuf_flags & RD_KAFKA_OP_F_FLEXVER)) {           \
                         rd_kafka_buf_read_i32a(rkbuf, _klen);                  \
                 } else {                                                       \
-                        uint64_t _uva;                                         \
-                        rd_kafka_buf_read_uvarint(rkbuf, &_uva);               \
-                        _klen = ((int32_t)_uva) - 1;                           \
+                        rd_kafka_buf_read_compact_len(rkbuf, &_klen);          \
                 }                                                              \
+                if (unlikely(_klen < -1))                                      \
+                        rd_kafka_buf_parse_fail(                               \
+                            rkbuf, "Bytes length %" PRId32 " out of range",    \
+                            _klen);                                            \
                 (kbytes)->len = _klen;                                         \
                 if (RD_KAFKAP_BYTES_IS_NULL(kbytes)) {                         \
                         (kbytes)->data = NULL;                                 \
@@ -779,6 +807,10 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
         do {                                                                   \
                 int32_t _klen;                                                 \
                 rd_kafka_buf_read_i32a(rkbuf, _klen);                          \
+                if (unlikely(_klen < -1))                                      \
+                        rd_kafka_buf_parse_fail(                               \
+                            rkbuf, "Bytes length %" PRId32 " out of range",    \
+                            _klen);                                            \
                 (kbytes)->len = _klen;                                         \
                 if (RD_KAFKAP_BYTES_IS_NULL(kbytes)) {                         \
                         (kbytes)->data = NULL;                                 \
@@ -917,14 +949,13 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
 
 
 /**
- * @brief Reads an ARRAY or COMPACT_ARRAY count depending on buffer type.
+ * @brief Reads an ARRAY or COMPACT_ARRAY count depending on buffer type,
+ *        allowing -1 (null).
  */
-#define rd_kafka_buf_read_arraycnt(rkbuf, arrcnt, maxval)                      \
+#define rd_kafka_buf_read_arraycnt_nullable(rkbuf, arrcnt, maxval)             \
         do {                                                                   \
                 if ((rkbuf)->rkbuf_flags & RD_KAFKA_OP_F_FLEXVER) {            \
-                        uint64_t _uva;                                         \
-                        rd_kafka_buf_read_uvarint(rkbuf, &_uva);               \
-                        *(arrcnt) = (int32_t)_uva - 1;                         \
+                        rd_kafka_buf_read_compact_len(rkbuf, arrcnt);          \
                 } else {                                                       \
                         rd_kafka_buf_read_i32(rkbuf, arrcnt);                  \
                 }                                                              \
@@ -935,6 +966,20 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
                             *(arrcnt));                                        \
         } while (0)
 
+/**
+ * @brief Reads an array count that the protocol does not allow to be null:
+ *        a count of -1 is a parse error. Use
+ *        rd_kafka_buf_read_arraycnt_nullable() only for fields the Kafka
+ *        message schema marks nullable, and handle the -1.
+ */
+#define rd_kafka_buf_read_arraycnt(rkbuf, arrcnt, maxval)                      \
+        do {                                                                   \
+                rd_kafka_buf_read_arraycnt_nullable(rkbuf, arrcnt, maxval);    \
+                if (*(arrcnt) < 0)                                             \
+                        rd_kafka_buf_parse_fail(                               \
+                            rkbuf, "ApiArrayCnt %" PRId32 " out of range",     \
+                            *(arrcnt));                                        \
+        } while (0)
 
 
 /**
