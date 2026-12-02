@@ -72,7 +72,8 @@ rd_kafka_topic_result_t *rd_kafka_topic_result_new(const char *topic,
         terr->err = err;
 
         terr->topic = terr->data;
-        memcpy(terr->topic, topic, tlen);
+        if (tlen)
+                memcpy(terr->topic, topic, tlen);
         terr->topic[tlen] = '\0';
 
         if (errstr) {

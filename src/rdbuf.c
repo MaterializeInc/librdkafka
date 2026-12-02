@@ -1066,7 +1066,7 @@ int rd_slice_seek(rd_slice_t *slice, size_t offset) {
  * @returns 1 if enough underlying slice buffer memory is available, else 0.
  */
 int rd_slice_narrow(rd_slice_t *slice, rd_slice_t *save_slice, size_t size) {
-        if (unlikely(slice->start + size > slice->end))
+        if (unlikely(size > slice->end - slice->start))
                 return 0;
         *save_slice = *slice;
         slice->end  = slice->start + size;
@@ -1081,6 +1081,8 @@ int rd_slice_narrow(rd_slice_t *slice, rd_slice_t *save_slice, size_t size) {
 int rd_slice_narrow_relative(rd_slice_t *slice,
                              rd_slice_t *save_slice,
                              size_t relsize) {
+        if (unlikely(relsize > rd_slice_remains(slice)))
+                return 0;
         return rd_slice_narrow(slice, save_slice,
                                rd_slice_offset(slice) + relsize);
 }
@@ -1108,7 +1110,7 @@ void rd_slice_widen(rd_slice_t *slice, const rd_slice_t *save_slice) {
 int rd_slice_narrow_copy(const rd_slice_t *orig,
                          rd_slice_t *new_slice,
                          size_t size) {
-        if (unlikely(orig->start + size > orig->end))
+        if (unlikely(size > orig->end - orig->start))
                 return 0;
         *new_slice     = *orig;
         new_slice->end = orig->start + size;
@@ -1123,6 +1125,8 @@ int rd_slice_narrow_copy(const rd_slice_t *orig,
 int rd_slice_narrow_copy_relative(const rd_slice_t *orig,
                                   rd_slice_t *new_slice,
                                   size_t relsize) {
+        if (unlikely(relsize > rd_slice_remains(orig)))
+                return 0;
         return rd_slice_narrow_copy(orig, new_slice,
                                     rd_slice_offset(orig) + relsize);
 }

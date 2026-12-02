@@ -250,7 +250,8 @@ rd_kafka_topic_partition_list_t *rd_kafka_buf_read_topic_partitions_nullable(
         rd_dassert(parse_err);
         *parse_err = rd_false;
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &TopicArrayCnt, RD_KAFKAP_TOPICS_MAX);
+        rd_kafka_buf_read_arraycnt_nullable(rkbuf, &TopicArrayCnt,
+                                            RD_KAFKAP_TOPICS_MAX);
         if (TopicArrayCnt < -1)
                 goto err_parse;
         else if (TopicArrayCnt == -1)
