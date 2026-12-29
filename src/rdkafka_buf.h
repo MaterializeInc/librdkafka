@@ -981,6 +981,21 @@ struct rd_kafka_buf_s { /* rd_kafka_buf_t */
                             *(arrcnt));                                        \
         } while (0)
 
+/**
+ * @brief Fails the parse if \p cnt elements of at least \p min_elem_size
+ *        bytes each can't fit in the remaining buffer. Call before
+ *        allocating storage for an array whose count has no tight maximum.
+ */
+#define rd_kafka_buf_check_arraycnt_fits(rkbuf, cnt, min_elem_size)            \
+        do {                                                                   \
+                if (unlikely((size_t)(cnt) >                                   \
+                             rd_kafka_buf_read_remain(rkbuf) /                 \
+                                 (size_t)(min_elem_size)))                     \
+                        rd_kafka_buf_underflow_fail(                           \
+                            rkbuf, (size_t)(cnt) * (min_elem_size),            \
+                            "array of %" PRId32 " elements", (int32_t)(cnt));  \
+        } while (0)
+
 
 /**
  * @returns true if buffer has been sent on wire, else 0.

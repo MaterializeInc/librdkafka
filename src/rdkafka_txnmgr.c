@@ -844,7 +844,7 @@ static void rd_kafka_txn_handle_AddPartitionsToTxn(rd_kafka_t *rk,
 
         rd_kafka_buf_read_i32(rkbuf, &TopicCnt);
 
-        while (TopicCnt-- > 0) {
+        for (; TopicCnt > 0; TopicCnt--) {
                 rd_kafkap_str_t Topic;
                 rd_kafka_topic_t *rkt;
                 int32_t PartCnt;
@@ -857,7 +857,7 @@ static void rd_kafka_txn_handle_AddPartitionsToTxn(rd_kafka_t *rk,
                 if (rkt)
                         rd_kafka_topic_rdlock(rkt); /* for toppar_get() */
 
-                while (PartCnt-- > 0) {
+                for (; PartCnt > 0; PartCnt--) {
                         rd_kafka_toppar_t *rktp = NULL;
                         int32_t Partition;
                         int16_t ErrorCode;

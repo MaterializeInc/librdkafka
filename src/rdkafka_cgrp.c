@@ -2225,8 +2225,9 @@ static int rd_kafka_group_MemberMetadata_consumer_read(
         while (subscription_cnt-- > 0) {
                 rd_kafkap_str_t Topic;
                 char *topic_name;
+                char topic_buf[RD_KAFKAP_STR_BUF_SIZE];
                 rd_kafka_buf_read_str(rkbuf, &Topic);
-                RD_KAFKAP_STR_DUPA(&topic_name, &Topic);
+                topic_name = RD_KAFKAP_STR_COPY_BUF(topic_buf, &Topic);
                 rd_kafka_topic_partition_list_add(
                     rkgm->rkgm_subscription, topic_name, RD_KAFKA_PARTITION_UA);
         }

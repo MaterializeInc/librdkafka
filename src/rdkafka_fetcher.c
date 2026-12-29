@@ -1250,6 +1250,10 @@ static void rd_kafka_share_fetch_reply_handle_partition_error(
 }
 
 
+/** Most offsets one ShareFetch partition response may acquire. Far above
+ *  the broker's limit (group.share.partition.max.record.locks). */
+#define RD_KAFKA_SHARE_ACQUIRED_MAX 1000000
+
 /**
  * @brief Parse a partition from ShareFetch response and build inflight_acks.
  *
@@ -1471,6 +1475,8 @@ static rd_kafka_resp_err_t rd_kafka_share_fetch_reply_handle_partition(
 
         rd_kafka_buf_read_arraycnt(rkbuf, &AcquiredRecordsArrayCnt,
                                    -1);  // AcquiredRecordsArrayCnt
+        /* FirstOffset (8), LastOffset (8), DeliveryCount (2), tags (1). */
+        rd_kafka_buf_check_arraycnt_fits(rkbuf, AcquiredRecordsArrayCnt, 19);
         rd_rkb_dbg(rkb, FETCH, "SHAREFETCH",
                    "%.*s [%" PRId32 "] : AcquiredRecordsArrayCnt: %d",
                    RD_KAFKAP_STR_PR(topic), PartitionId,
@@ -1521,6 +1527,27 @@ static rd_kafka_resp_err_t rd_kafka_share_fetch_reply_handle_partition(
                         rd_kafka_buf_read_i16(rkbuf, &DeliveryCounts[i]);
                         rd_kafka_buf_skip_tags(rkbuf);
 
+                        /* The range must be positive and, summed over the
+                         * partition, within what a broker can lock for one
+                         * fetch. */
+                        if (unlikely(
+                                LastOffsets[i] < FirstOffsets[i] ||
+                                (uint64_t)LastOffsets[i] -
+                                        (uint64_t)FirstOffsets[i] >=
+                                    RD_KAFKA_SHARE_ACQUIRED_MAX ||
+                                (uint64_t)LastOffsets[i] -
+                                        (uint64_t)FirstOffsets[i] + 1 >
+                                    (uint64_t)(
+                                        RD_KAFKA_SHARE_ACQUIRED_MAX -
+                                        batches_out
+                                            ->response_acquired_offsets_count)))
+                                rd_kafka_buf_parse_fail(
+                                    rkbuf,
+                                    "%.*s [%" PRId32
+                                    "]: acquired range %" PRId64 "..%" PRId64
+                                    " out of range",
+                                    RD_KAFKAP_STR_PR(topic), PartitionId,
+                                    FirstOffsets[i], LastOffsets[i]);
                         size = LastOffsets[i] - FirstOffsets[i] + 1;
 
                         rd_rkb_dbg(rkb, FETCH, "SHAREFETCH",
@@ -1719,7 +1746,8 @@ rd_kafka_share_fetch_reply_handle(rd_kafka_broker_t *rkb,
                 rd_kafka_buf_skip_tags(rkbuf);
         }
 
-        rd_kafka_buf_read_NodeEndpoints(rkbuf, &NodeEndpoints);
+        if (rd_kafka_buf_read_NodeEndpoints(rkbuf, &NodeEndpoints) == -1)
+                goto err_parse;
 
         /* Sum per-record wire bytes across acquired records for
          * consumer.share.fetch.manager.fetch.size.{avg,max} and
@@ -1786,6 +1814,7 @@ done:
 
         RD_IF_FREE(response_rko, rd_kafka_op_destroy);
         *response_rko_out = NULL;
+        RD_IF_FREE(NodeEndpoints.NodeEndpoints, rd_free);
 
         if (rkt)
                 rd_kafka_topic_destroy0(rkt);
@@ -2178,7 +2207,8 @@ rd_kafka_share_acknowledge_reply_handle(rd_kafka_broker_t *rkb,
                 rd_kafka_buf_skip_tags(rkbuf);
         }
 
-        rd_kafka_buf_read_NodeEndpoints(rkbuf, &NodeEndpoints);
+        if (rd_kafka_buf_read_NodeEndpoints(rkbuf, &NodeEndpoints) == -1)
+                goto err_parse;
 
         /* Top level tags */
         rd_kafka_buf_skip_tags(rkbuf);
