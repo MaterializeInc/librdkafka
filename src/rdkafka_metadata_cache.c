@@ -405,8 +405,11 @@ rd_kafka_metadata_cache_insert(rd_kafka_t *rk,
                 rd_kafka_metadata_cache_delete(rk, old, 0);
         }
         if (old_by_id && old_by_id != old) {
-                rd_dassert(
-                    !*"Different cache entries for topic name and topic id");
+                /* The same topic id was cached under another name: drop
+                 * that entry. It is already out of the id tree, replaced
+                 * by the insert above. */
+                RD_AVL_REMOVE_ELM(&rk->rk_metadata_cache.rkmc_avl, old_by_id);
+                rd_kafka_metadata_cache_delete(rk, old_by_id, 0);
         }
 
         /* Explicitly not freeing the tmpabuf since rkmce points to its
