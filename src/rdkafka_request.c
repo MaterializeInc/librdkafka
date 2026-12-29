@@ -1374,9 +1374,12 @@ err:
         actions = rd_kafka_handle_OffsetFetch_err_action(rkb, err, request);
 
         if (actions & RD_KAFKA_ERR_ACTION_REFRESH) {
-                /* Re-query for coordinator */
-                rd_kafka_cgrp_op(rkb->rkb_rk->rk_cgrp, NULL, RD_KAFKA_NO_REPLYQ,
-                                 RD_KAFKA_OP_COORD_QUERY, err);
+                /* Re-query for coordinator (a client without a group,
+                 * such as an admin client, has none to query). */
+                if (rkb->rkb_rk->rk_cgrp)
+                        rd_kafka_cgrp_op(rkb->rkb_rk->rk_cgrp, NULL,
+                                         RD_KAFKA_NO_REPLYQ,
+                                         RD_KAFKA_OP_COORD_QUERY, err);
         }
 
         if (actions & RD_KAFKA_ERR_ACTION_RETRY || retry_unstable) {
