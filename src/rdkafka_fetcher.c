@@ -752,19 +752,20 @@ err_parse:
         return rkbuf->rkbuf_err;
 
 done:
-        if (aborted_txns)
-                rd_kafka_aborted_txns_destroy(aborted_txns);
-        if (likely(rktp != NULL))
-                rd_kafka_toppar_destroy(rktp); /*from get()*/
-
         if (PartitionTags) {
                 /* Set default LeaderId and LeaderEpoch */
                 PartitionTags->CurrentLeader.LeaderId    = -1;
                 PartitionTags->CurrentLeader.LeaderEpoch = -1;
         }
+        /* Jumps to err_parse on failure */
         rd_kafka_buf_read_tags(rkbuf,
                                rd_kafkap_Fetch_reply_tags_partition_parse,
                                TopicTags, PartitionTags);
+
+        if (aborted_txns)
+                rd_kafka_aborted_txns_destroy(aborted_txns);
+        if (likely(rktp != NULL))
+                rd_kafka_toppar_destroy(rktp); /*from get()*/
 
         return RD_KAFKA_RESP_ERR_NO_ERROR;
 }

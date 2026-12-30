@@ -1152,7 +1152,7 @@ int rd_kafka_metadata_cache_topic_partition_get(
 
         *mpartp = mpart;
         if (mdpip)
-                *mdpip = &mdti->partitions[mpart->id];
+                *mdpip = &mdti->partitions[mpart - mtopic->partitions];
 
         return 1;
 }
