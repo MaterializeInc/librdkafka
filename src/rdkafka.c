@@ -6792,7 +6792,7 @@ static void rd_kafka_DescribeGroups_resp_cb(rd_kafka_t *rk,
 
         rd_kafka_buf_read_i32(reply, &cnt);
 
-        while (cnt-- > 0) {
+        for (; cnt > 0; cnt--) {
                 int16_t ErrorCode;
                 rd_kafkap_str_t Group, GroupState, ProtoType, Proto;
                 int MemberCnt;
@@ -6834,11 +6834,15 @@ static void rd_kafka_DescribeGroups_resp_cb(rd_kafka_t *rk,
                 gi->protocol_type = RD_KAFKAP_STR_DUP(&ProtoType);
                 gi->protocol      = RD_KAFKAP_STR_DUP(&Proto);
 
-                if (MemberCnt > 0)
+                /* MemberId, ClientId, ClientHost (2 each), MemberMetadata and
+                 * MemberAssignment (4 each) at least. */
+                if (MemberCnt > 0) {
+                        rd_kafka_buf_check_arraycnt_fits(reply, MemberCnt, 14);
                         gi->members =
                             rd_malloc(MemberCnt * sizeof(*gi->members));
+                }
 
-                while (MemberCnt-- > 0) {
+                for (; MemberCnt > 0; MemberCnt--) {
                         rd_kafkap_str_t MemberId, ClientId, ClientHost;
                         rd_kafkap_bytes_t Meta, Assignment;
                         struct rd_kafka_group_member_info *mi;
@@ -6926,12 +6930,15 @@ static void rd_kafka_ListGroups_resp_cb(rd_kafka_t *rk,
         else
                 grpcnt = cnt;
 
-        if (cnt == 0 || grpcnt == 0)
+        if (cnt <= 0 || grpcnt <= 0)
                 return;
+
+        /* A group id and a protocol type, 2 bytes each at least. */
+        rd_kafka_buf_check_arraycnt_fits(reply, cnt, 4);
 
         grps = rd_malloc(sizeof(*grps) * grpcnt);
 
-        while (cnt-- > 0) {
+        for (; cnt > 0; cnt--) {
                 rd_kafkap_str_t grp, proto;
 
                 rd_kafka_buf_read_str(reply, &grp);

@@ -257,13 +257,15 @@ rd_kafka_topic_partition_list_t *rd_kafka_buf_read_topic_partitions_nullable(
         else if (TopicArrayCnt == -1)
                 return NULL;
 
+        /* The list grows as needed. */
         parts = rd_kafka_topic_partition_list_new(
-            RD_MAX(TopicArrayCnt * 4, (int)estimated_part_cnt));
+            RD_MAX(RD_MIN(TopicArrayCnt, 256) * 4, (int)estimated_part_cnt));
 
         while (TopicArrayCnt-- > 0) {
                 rd_kafkap_str_t kTopic;
                 int32_t PartArrayCnt;
                 char *topic = NULL;
+                char topic_buf[RD_KAFKAP_STR_BUF_SIZE];
                 rd_kafka_Uuid_t topic_id;
 
                 if (use_topic_id) {
@@ -271,7 +273,7 @@ rd_kafka_topic_partition_list_t *rd_kafka_buf_read_topic_partitions_nullable(
                 }
                 if (use_topic_name) {
                         rd_kafka_buf_read_str(rkbuf, &kTopic);
-                        RD_KAFKAP_STR_DUPA(&topic, &kTopic);
+                        topic = RD_KAFKAP_STR_COPY_BUF(topic_buf, &kTopic);
                 }
 
                 rd_kafka_buf_read_arraycnt(rkbuf, &PartArrayCnt,
@@ -561,12 +563,11 @@ int rd_kafka_buf_read_NodeEndpoints(rd_kafka_buf_t *rkbuf,
                                     rd_kafkap_NodeEndpoints_t *NodeEndpoints) {
         const int log_decode_errors = LOG_ERR;
         int32_t i;
+        /* The tag may appear once. */
+        if (unlikely(NodeEndpoints->NodeEndpoints != NULL))
+                rd_kafka_buf_parse_fail(rkbuf, "Duplicate NodeEndpoints");
         rd_kafka_buf_read_arraycnt(rkbuf, &NodeEndpoints->NodeEndpointCnt,
                                    RD_KAFKAP_BROKERS_MAX);
-        // printf(" ---------------------------------------
-        // rd_kafka_buf_read_NodeEndpoints: NodeEndpointCnt=%d\n",
-        //        NodeEndpoints->NodeEndpointCnt);
-        rd_dassert(!NodeEndpoints->NodeEndpoints);
         NodeEndpoints->NodeEndpoints =
             rd_calloc(NodeEndpoints->NodeEndpointCnt,
                       sizeof(*NodeEndpoints->NodeEndpoints));
@@ -576,6 +577,11 @@ int rd_kafka_buf_read_NodeEndpoints(rd_kafka_buf_t *rkbuf,
                                       &NodeEndpoints->NodeEndpoints[i].NodeId);
                 rd_kafka_buf_read_str(rkbuf,
                                       &NodeEndpoints->NodeEndpoints[i].Host);
+                if (unlikely(RD_KAFKAP_STR_IS_NULL(
+                        &NodeEndpoints->NodeEndpoints[i].Host)))
+                        rd_kafka_buf_parse_fail(
+                            rkbuf, "NodeEndpoint %" PRId32 " has a null host",
+                            NodeEndpoints->NodeEndpoints[i].NodeId);
                 rd_kafka_buf_read_i32(rkbuf,
                                       &NodeEndpoints->NodeEndpoints[i].Port);
                 rd_kafka_buf_read_str(rkbuf,
@@ -729,12 +735,13 @@ rd_kafka_parse_ListOffsets(rd_kafka_buf_t *rkbuf,
                 rd_kafkap_str_t Topic;
                 int32_t PartArrayCnt;
                 char *topic_name;
+                char topic_buf[RD_KAFKAP_STR_BUF_SIZE];
 
                 rd_kafka_buf_read_str(rkbuf, &Topic);
                 rd_kafka_buf_read_arraycnt(rkbuf, &PartArrayCnt,
                                            RD_KAFKAP_PARTITIONS_MAX);
 
-                RD_KAFKAP_STR_DUPA(&topic_name, &Topic);
+                topic_name = RD_KAFKAP_STR_COPY_BUF(topic_buf, &Topic);
 
                 while (PartArrayCnt-- > 0) {
                         int32_t Partition;
@@ -759,7 +766,7 @@ rd_kafka_parse_ListOffsets(rd_kafka_buf_t *rkbuf,
                                 rd_kafka_buf_read_i32(rkbuf, &OffsetArrayCnt);
                                 /* We only request one offset so just grab
                                  * the first one. */
-                                while (OffsetArrayCnt-- > 0)
+                                for (; OffsetArrayCnt > 0; OffsetArrayCnt--)
                                         rd_kafka_buf_read_i64(rkbuf, &Offset);
                         } else {
                                 RD_NOTREACHED();
@@ -1234,6 +1241,7 @@ rd_kafka_handle_OffsetFetch(rd_kafka_t *rk,
                 rd_kafka_Uuid_t *topic_id = NULL;
                 int32_t PartArrayCnt;
                 char *topic_name;
+                char topic_buf[RD_KAFKAP_STR_BUF_SIZE];
                 int j;
 
                 rd_kafka_buf_read_str(rkbuf, &topic);
@@ -1245,7 +1253,7 @@ rd_kafka_handle_OffsetFetch(rd_kafka_t *rk,
                 rd_kafka_buf_read_arraycnt(rkbuf, &PartArrayCnt,
                                            RD_KAFKAP_PARTITIONS_MAX);
 
-                RD_KAFKAP_STR_DUPA(&topic_name, &topic);
+                topic_name = RD_KAFKAP_STR_COPY_BUF(topic_buf, &topic);
 
                 for (j = 0; j < PartArrayCnt; j++) {
                         int32_t partition;
@@ -4003,6 +4011,17 @@ rd_kafka_handle_Produce_parse(rd_kafka_broker_t *rkb,
                 int32_t RecordErrorsCnt;
                 rd_kafkap_str_t ErrorMessage;
                 rd_kafka_buf_read_arraycnt(rkbuf, &RecordErrorsCnt, -1);
+                /* BatchIndex (4) + the smallest ErrorMessage encoding. */
+                rd_kafka_buf_check_arraycnt_fits(rkbuf, RecordErrorsCnt, 6);
+                /* At most one error per message in the batch. */
+                if (RecordErrorsCnt >
+                    rd_kafka_msgq_len(&request->rkbuf_batch.msgq))
+                        rd_kafka_buf_parse_fail(
+                            rkbuf,
+                            "RecordErrors count %" PRId32
+                            " exceeds the %d message(s) in the batch",
+                            RecordErrorsCnt,
+                            rd_kafka_msgq_len(&request->rkbuf_batch.msgq));
                 if (RecordErrorsCnt) {
                         result->record_errors = rd_calloc(
                             RecordErrorsCnt, sizeof(*result->record_errors));
@@ -6844,7 +6863,7 @@ void rd_kafka_handle_GetTelemetrySubscriptions(rd_kafka_t *rk,
                      "Parsing: subscription id %" PRId32,
                      rk->rk_telemetry.subscription_id);
 
-        rd_kafka_buf_read_arraycnt(rkbuf, &arraycnt, -1);
+        rd_kafka_buf_read_arraycnt(rkbuf, &arraycnt, 1000);
 
         if (arraycnt) {
                 rk->rk_telemetry.accepted_compression_types_cnt = arraycnt;

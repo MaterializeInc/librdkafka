@@ -277,6 +277,26 @@ typedef struct rd_kafkap_str_s {
         (int)((kstr)->len == RD_KAFKAP_STR_LEN_NULL ? 0 : (kstr)->len),        \
             (kstr)->str
 
+/**
+ * @brief Copy a Kafka string, nul-terminated, into \p dst, a buffer of
+ *        RD_KAFKAP_STR_BUF_SIZE bytes (a wire string is at most INT16_MAX).
+ *        Use this instead of RD_KAFKAP_STR_DUPA() in loops.
+ * @returns \p dst
+ */
+#define RD_KAFKAP_STR_BUF_SIZE (INT16_MAX + 1)
+#define RD_KAFKAP_STR_COPY_BUF(dst, kstr)                                      \
+        rd_kafkap_str_copy_buf0(dst, (kstr)->str, RD_KAFKAP_STR_LEN(kstr))
+
+static RD_INLINE RD_UNUSED char *
+rd_kafkap_str_copy_buf0(char *dst, const char *str, size_t len) {
+        if (len > INT16_MAX)
+                len = INT16_MAX;
+        if (len)
+                memcpy(dst, str, len);
+        dst[len] = '\0';
+        return dst;
+}
+
 /* strndupa() a Kafka string */
 #define RD_KAFKAP_STR_DUPA(destptr, kstr)                                      \
         rd_strndupa((destptr), (kstr)->str ? (kstr)->str : "",                 \
