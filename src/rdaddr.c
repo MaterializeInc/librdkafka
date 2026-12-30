@@ -128,7 +128,7 @@ const char *rd_addrinfo_prepare(const char *nodesvc, char **node, char **svc) {
         }
 
         if ((svct = strrchr(svct ? svct : nodesvc, ':')) &&
-            (*(svct - 1) != ':') && *(++svct)) {
+            (svct == nodesvc || *(svct - 1) != ':') && *(++svct)) {
                 /* Optional ":service" definition. */
                 if (strlen(svct) >= sizeof(ssvc))
                         return "Service name too long";

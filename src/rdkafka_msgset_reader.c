@@ -210,6 +210,9 @@ typedef struct rd_kafka_msgset_reader_s {
                                     *   Add trailing space. */
 
         rd_kafka_compression_t msetr_compression; /**< Compression codec */
+
+        rd_bool_t msetr_inner; /**< Reads the inner MessageSet of a
+                                *   compressed v0/v1 wrapper. */
 } rd_kafka_msgset_reader_t;
 
 
@@ -438,6 +441,13 @@ rd_kafka_msgset_reader_decompress(rd_kafka_msgset_reader_t *msetr,
 
         rd_assert(iov.iov_base);
 
+        /* There is nothing to parse in an empty payload. */
+        if (unlikely(iov.iov_len == 0)) {
+                rd_free(iov.iov_base);
+                err = RD_KAFKA_RESP_ERR__BAD_COMPRESSION;
+                goto err;
+        }
+
         /*
          * Decompression successful
          */
@@ -467,6 +477,7 @@ rd_kafka_msgset_reader_decompress(rd_kafka_msgset_reader_t *msetr,
                     NULL, &msetr->msetr_rkq);
 
                 inner_msetr.msetr_srcname = "compressed ";
+                inner_msetr.msetr_inner   = rd_true;
 
                 if (MsgVersion == 1) {
                         /* postproc() will convert relative to
@@ -620,6 +631,11 @@ rd_kafka_msgset_reader_msg_v0_1(rd_kafka_msgset_reader_t *msetr) {
 
         rd_kafka_buf_read_i64(rkbuf, &hdr.Offset);
         rd_kafka_buf_read_i32(rkbuf, &hdr.MessageSize);
+        /* Crc (4), MagicByte (1) and Attributes (1) at least. */
+        if (unlikely(hdr.MessageSize < 6))
+                rd_kafka_buf_parse_fail(
+                    rkbuf, "Message at offset %" PRId64 " has MessageSize %d",
+                    hdr.Offset, hdr.MessageSize);
         message_end = rd_slice_offset(&rkbuf->rkbuf_reader) + hdr.MessageSize;
 
         rd_kafka_buf_read_i32(rkbuf, &hdr.Crc);
@@ -715,10 +731,17 @@ rd_kafka_msgset_reader_msg_v0_1(rd_kafka_msgset_reader_t *msetr) {
                 return RD_KAFKA_RESP_ERR_NO_ERROR; /* Continue with next msg */
 
         /* Handle compressed MessageSet */
-        if (unlikely(hdr.Attributes & RD_KAFKA_MSG_ATTR_COMPRESSION_MASK))
+        if (unlikely(hdr.Attributes & RD_KAFKA_MSG_ATTR_COMPRESSION_MASK)) {
+                /* A compressed wrapper only holds plain messages. */
+                if (unlikely(msetr->msetr_inner))
+                        rd_kafka_buf_parse_fail(
+                            rkbuf,
+                            "Nested compressed MessageSet at offset %" PRId64,
+                            hdr.Offset);
                 return rd_kafka_msgset_reader_decompress(
                     msetr, hdr.MagicByte, hdr.Attributes, hdr.Timestamp,
                     hdr.Offset, Value.data, Value_len);
+        }
 
 
         /* Pure uncompressed message, this is the innermost

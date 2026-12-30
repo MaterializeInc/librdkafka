@@ -282,7 +282,7 @@ static void rd_kafka_assignment_handle_OffsetFetch(rd_kafka_t *rk,
 
         /* offsets may be NULL for certain errors, such
          * as ERR__TRANSPORT. */
-        if (!offsets && !allow_retry) {
+        if (!offsets) {
                 rd_dassert(err);
                 if (!err)
                         err = RD_KAFKA_RESP_ERR__NO_OFFSET;

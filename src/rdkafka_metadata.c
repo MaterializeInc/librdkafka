@@ -664,6 +664,11 @@ rd_kafka_parse_Metadata0(rd_kafka_broker_t *rkb,
                 rd_kafka_buf_read_i32a(rkbuf, md->brokers[i].id);
                 rd_kafka_buf_read_str_tmpabuf(rkbuf, &tbuf,
                                               md->brokers[i].host);
+                if (unlikely(!md->brokers[i].host))
+                        rd_kafka_buf_parse_fail(rkbuf,
+                                                "Broker %" PRId32
+                                                " has a null host",
+                                                md->brokers[i].id);
                 rd_kafka_buf_read_i32a(rkbuf, md->brokers[i].port);
 
                 mdi->brokers[i].id = md->brokers[i].id;
