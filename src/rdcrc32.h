@@ -53,7 +53,9 @@
 #include <stdlib.h>
 #include <stdint.h>
 
-#if WITH_ZLIB
+#if WITH_RUST_CODECS
+#include "rdkafka_rust_codecs.h"
+#elif WITH_ZLIB
 #include <zlib.h>
 #endif
 
@@ -97,7 +99,7 @@ rd_crc32_t rd_crc32_reflect(rd_crc32_t data, size_t data_len);
  *****************************************************************************/
 static RD_INLINE rd_crc32_t rd_crc32_init(void) {
 #if WITH_ZLIB
-        return crc32(0, NULL, 0);
+        return 0; /* crc32(0, NULL, 0) */
 #else
         return 0xffffffff;
 #endif
@@ -124,8 +126,12 @@ static RD_INLINE RD_UNUSED rd_crc32_t rd_crc32_update(rd_crc32_t crc,
                                                       const unsigned char *data,
                                                       size_t data_len) {
 #if WITH_ZLIB
+#if WITH_RUST_CODECS
+        return rd_rust_crc32(crc, data, data_len);
+#else
         rd_assert(data_len <= UINT_MAX);
         return crc32(crc, data, (uInt)data_len);
+#endif
 #else
         unsigned int tbl_idx;
 

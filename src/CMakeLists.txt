@@ -17,7 +17,6 @@ set(
     rdkafka_conf.c
     rdkafka_event.c
     rdkafka_feature.c
-    rdkafka_lz4.c
     rdkafka_metadata.c
     rdkafka_metadata_cache.c
     rdkafka_msg.c
@@ -77,10 +76,8 @@ set(
     rdunittest_msgset_errors.c
     rdvarint.c
     rdmap.c
-    snappy.c
     tinycthread.c
     tinycthread_extra.c
-    rdxxhash.c
     cJSON.c
 )
 
@@ -122,16 +119,21 @@ if(WITH_OAUTHBEARER_OIDC)
   list(APPEND sources rdkafka_sasl_oauthbearer_oidc.c)
 endif()
 
-if(WITH_ZLIB)
-  list(APPEND sources rdgz.c)
-endif()
 
 if(WITH_ZSTD)
   list(APPEND sources rdkafka_zstd.c)
 endif()
 
-if(NOT WITH_LZ4_EXT)
-  list(APPEND sources lz4.c lz4frame.c lz4hc.c)
+if(WITH_RUST_CODECS)
+  list(APPEND sources rdkafka_rust_codecs.c)
+else()
+  list(APPEND sources rdkafka_lz4.c snappy.c rdxxhash.c)
+  if(WITH_ZLIB)
+    list(APPEND sources rdgz.c)
+  endif()
+  if(NOT WITH_LZ4_EXT)
+    list(APPEND sources lz4.c lz4frame.c lz4hc.c)
+  endif()
 endif()
 
 if(NOT HAVE_REGEX)
@@ -222,7 +224,7 @@ if(WITH_HDRHISTOGRAM)
   target_link_libraries(rdkafka PUBLIC m)
 endif()
 
-if(WITH_ZLIB)
+if(WITH_ZLIB AND NOT WITH_RUST_CODECS)
   find_package(ZLIB REQUIRED)
   target_include_directories(rdkafka PRIVATE ${ZLIB_INCLUDE_DIRS})
   target_link_libraries(rdkafka PUBLIC ZLIB::ZLIB)
@@ -314,7 +316,7 @@ if(NOT RDKAFKA_BUILD_STATIC)
     string(APPEND PKG_CONFIG_REQUIRES_PRIVATE "libcurl ")
   endif()
 
-  if(WITH_ZLIB)
+  if(WITH_ZLIB AND NOT WITH_RUST_CODECS)
     string(APPEND PKG_CONFIG_REQUIRES_PRIVATE "zlib ")
   endif()
 

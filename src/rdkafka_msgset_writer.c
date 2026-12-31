@@ -942,6 +942,7 @@ static int rd_kafka_msgset_writer_write_msgq(rd_kafka_msgset_writer_t *msetw,
 
 
 #if WITH_ZLIB
+#if !WITH_RUST_CODECS /* else see rdkafka_rust_codecs.c */
 /**
  * @brief Compress slice using gzip/zlib
  */
@@ -1025,6 +1026,7 @@ rd_kafka_resp_err_t rd_kafka_gzip_compress(rd_kafka_broker_t *rkb,
 
         return RD_KAFKA_RESP_ERR_NO_ERROR;
 }
+#endif
 
 /**
  * @brief Compress messageset using gzip/zlib
