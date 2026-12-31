@@ -40,6 +40,16 @@ if(WITH_HDRHISTOGRAM)
 endif()
 # }
 
+# Rust codecs {
+option(WITH_RUST_CODECS "Use the gzip, Snappy and LZ4 codecs of the rdkafka-sys Rust crate. The resulting library can only be linked together with that crate." OFF)
+if(WITH_RUST_CODECS)
+  if(WIN32)
+    message(FATAL_ERROR "WITH_RUST_CODECS is not supported on Windows")
+  endif()
+  list(APPEND BUILT_WITH "RUST_CODECS")
+endif()
+# }
+
 # ZLIB {
 find_package(ZLIB QUIET)
 if(ZLIB_FOUND)
@@ -48,6 +58,10 @@ else()
   set(with_zlib_default OFF)
 endif()
 option(WITH_ZLIB "With ZLIB" ${with_zlib_default})
+if(WITH_RUST_CODECS)
+  # WITH_ZLIB also decides whether the library supports gzip.
+  set(WITH_ZLIB ON)
+endif()
 if(WITH_ZLIB)
   list(APPEND BUILT_WITH "ZLIB")
 endif()
@@ -168,7 +182,7 @@ endif()
 # LZ4 {
 option(ENABLE_LZ4_EXT "Enable external LZ4 library support" ON)
 set(WITH_LZ4_EXT OFF)
-if(ENABLE_LZ4_EXT)
+if(ENABLE_LZ4_EXT AND NOT WITH_RUST_CODECS)
   find_package(LZ4)
   if(LZ4_FOUND)
     set(WITH_LZ4_EXT ON)

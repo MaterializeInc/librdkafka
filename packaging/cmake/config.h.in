@@ -32,6 +32,7 @@
 #cmakedefine01 WITH_CURL
 #cmakedefine01 WITH_OAUTHBEARER_OIDC
 #cmakedefine01 WITH_ZSTD
+#cmakedefine01 WITH_RUST_CODECS
 #cmakedefine01 WITH_LIBDL
 #cmakedefine01 WITH_PLUGINS
 #define WITH_SNAPPY 1

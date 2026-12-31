@@ -2,7 +2,7 @@
 
 include(CMakeFindDependencyMacro)
 
-if(@WITH_ZLIB@)
+if(@WITH_ZLIB@ AND NOT @WITH_RUST_CODECS@)
   find_dependency(ZLIB)
 endif()
 
